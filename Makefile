@@ -28,9 +28,6 @@ install-deps:
 db-migrate:
 	@$(COMPOSE) exec $(APP_NAME) npm run db:migrate
 
-logs:
-	@docker logs $(APP_NAME)
-
 watch:
 	@$(COMPOSE) up
 
@@ -58,6 +55,9 @@ exec:
 
 in-front:
 	@$(COMPOSE) exec -it social-bridge-front /bin/sh
+
+logs-front:
+	@docker logs -f $(APP_NAME)
 
 lint:
 	@make exec c="npm run lint"

@@ -168,36 +168,17 @@ git clone https://github.com/viniciusNoleto/storyweaver.git
 cd storyweaver
 
 cp .env.example .env
-make install up=1          # builda e sobe o app + PostgreSQL
-
-make exec c="npm install"  # instala as dependências dentro do container
-make exec c="npm run db:migrate"
+make install
 ```
 
-Acesse **http://localhost:3002** (porta definida por `APP_PORT` no `.env`).
-
-<details>
-<summary>Sem Docker para o app</summary>
-
-Suba só o banco com `docker compose -f docker-compose.local.yml up -d storyweaver-postgres` e rode o Next.js localmente:
-
-```bash
-npm install
-POSTGRES_HOST=localhost POSTGRES_PORT=5434 npm run db:migrate
-POSTGRES_HOST=localhost POSTGRES_PORT=5434 npm run dev
-```
-</details>
+Acesse **http://localhost:3000** (porta definida por `APP_PORT` no `.env`).
 
 ### Comandos úteis
 
 | Comando | O que faz |
 |---|---|
 | `make up` / `make down` | Sobe / derruba os containers |
-| `make watch` | Sobe com logs no terminal |
 | `make logs` | Acompanha os logs do app |
-| `make lint` | Roda o ESLint dentro do container |
-| `npm run db:generate` | Gera uma migration a partir do schema |
-| `npm run db:studio` | Abre o Drizzle Studio |
 
 ## Licença
 
