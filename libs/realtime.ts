@@ -1,12 +1,5 @@
 import 'server-only';
 
-// Evento publicado num canal. `type: 'state-changed'` (o default) significa
-// "algo mudou, refaça o fetch" — sem payload, mesmo comportamento de sempre.
-// `type: 'character-action'` carrega um payload (ver
-// `app/api/tables/[code]/characters/[id]/actions/route.ts`) para que o client
-// consiga diferenciar "aconteceu uma ação de dano/cura específica" (e animar)
-// de "algo mudou" (só refetch). Novos tipos de evento no futuro seguem o mesmo
-// formato `{ type, data? }`.
 export type RealtimeEvent = {
   type: string;
   data?: unknown;

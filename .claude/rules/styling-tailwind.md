@@ -43,7 +43,7 @@ Nesses casos, mantenha em `style`/`animate` **apenas as propriedades realmente d
 
 ## Cores
 
-Nunca escreva um hex "solto" em `style`/classe arbitrária se ele já existe como token em `shared/constants/colors.ts` / `tailwind.config.mjs` (`primary`, `secondary`, `tertiary`, `accent`, `gold`, `gold-light`, `vilgard`, `board`, `panel`, `parchment`). Use a classe do token (`text-secondary-500`, `border-primary-500/40`, etc.). Só use hex arbitrário (`bg-[#...]`) para cores que não têm token — ex: o anel de vida (`RED`/`YELLOW`/`GREEN` de `HealthColor.ts`), que é deliberadamente isolado da paleta de UI (ver `table-concept.md` seção 2).
+Nunca escreva um hex "solto" em `style`/classe arbitrária se ele já existe como token em `shared/constants/colors.ts` / `tailwind.config.mjs` (`primary`, `secondary`, `tertiary`, `accent`, `gold`, `gold-light`, `vilgard`, `board`, `panel`, `parchment`). Use a classe do token (`text-secondary-500`, `border-primary-500/40`, etc.). Dentro de um valor arbitrário (`color-mix`, gradiente, fallback de `var()`), referencie o token com `--theme(--color-vg-gold)` — o Tailwind resolve para o hex no build. Não existem variáveis CSS de cor em `:root` (`var(--gold)` etc. foram removidas); em JS (estilo inline, `stroke` de SVG), importe as constantes de `libs/vilgard-colors.ts` (`VG_GOLD`, ...). Só use hex arbitrário (`bg-[#...]`) para cores que não têm token — ex: o anel de vida (`RED`/`YELLOW`/`GREEN` de `HealthColor.ts`), que é deliberadamente isolado da paleta de UI (ver `table-concept.md` seção 2).
 
 ## Checklist antes de usar `style`
 

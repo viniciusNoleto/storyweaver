@@ -13,6 +13,7 @@
     "db:push": "drizzle-kit push"
   },
   "dependencies": {
+    "@iconify/react": "^6.0.2",
     "@mantine/core": "^9.1.1",
     "@mantine/dates": "^9.1.1",
     "@mantine/hooks": "^9.1.1",
@@ -36,7 +37,6 @@
     "yup": "^1.7.1"
   },
   "devDependencies": {
-    "@iconify/react": "^6.0.2",
     "@tailwindcss/postcss": "^4",
     "@types/color": "^4.2.1",
     "@types/lodash-es": "^4.17.12",

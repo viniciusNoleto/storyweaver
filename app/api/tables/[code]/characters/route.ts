@@ -1,10 +1,10 @@
 import { db } from '@/libs/db';
 import { tables, characters, tableZones } from '@/db/schema';
-import { getCurrentMaster } from '@/libs/tableAuth';
 import { publish } from '@/libs/realtime';
 import type { ICharacterMaster } from '@/resources/character/models/Character';
+import type { ECharacterType } from '@/resources/character/enums/CharacterType';
 import { EStatusEffect } from '@/resources/character/enums/StatusEffect';
-import { and, eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
 function toCharacterMaster(c: typeof characters.$inferSelect): ICharacterMaster {
@@ -13,6 +13,7 @@ function toCharacterMaster(c: typeof characters.$inferSelect): ICharacterMaster 
     table_id: c.table_id,
     name: c.name,
     image_url: c.image_url,
+    type: c.type as `${ECharacterType}`,
     zone_id: c.zone_id,
     hp_current: c.hp_current,
     hp_max: c.hp_max,
@@ -27,9 +28,6 @@ function toCharacterMaster(c: typeof characters.$inferSelect): ICharacterMaster 
   };
 }
 
-// Filtra `status_effects` recebido do body para manter só strings que sejam
-// valores válidos de `EStatusEffect` — ignora silenciosamente entradas
-// inválidas em vez de rejeitar a requisição inteira (usado por POST e PATCH).
 function sanitizeStatusEffects(value: unknown): EStatusEffect[] {
   if (!Array.isArray(value)) return [];
 
@@ -38,8 +36,6 @@ function sanitizeStatusEffects(value: unknown): EStatusEffect[] {
   return value.filter((entry): entry is EStatusEffect => typeof entry === 'string' && validValues.includes(entry));
 }
 
-// Cria um personagem na Mesa. Só o Mestre pode — sem cookie de Mestre válido,
-// nega a mutação sem tocar no banco (ver `.claude/rules/table-concept.md` seção 3).
 export async function POST(request: Request, { params }: { params: Promise<{ code: string }> }) {
   try {
     const { code } = await params;
@@ -51,12 +47,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
       return NextResponse.json({ success: false, message: { 'pt-br': 'Mesa não encontrada.', 'es-mx': 'Mesa no encontrada.', 'en-us': 'Table not found.' }, data: null }, { status: 404 });
     }
 
-    const isMaster = await getCurrentMaster(tableCode, table.id);
-
-    if (!isMaster) {
-      return NextResponse.json({ success: false, message: { 'pt-br': 'Apenas o Mestre pode fazer isso.', 'es-mx': 'Solo el Máster puede hacer esto.', 'en-us': 'Only the Master can do this.' }, data: null }, { status: 401 });
-    }
-
     const body = await request.json().catch(() => ({}));
     const name = typeof body?.name === 'string' ? body.name.trim() : '';
 
@@ -64,36 +54,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
       return NextResponse.json({ success: false, message: { 'pt-br': 'Informe o nome do personagem.', 'es-mx': 'Ingresa el nombre del personaje.', 'en-us': 'Enter the character name.' }, data: null }, { status: 422 });
     }
 
-    // Default: a zona de menor `position` da Mesa. Se o body enviar `zone_id`
-    // explicitamente, valida que pertence à mesma Mesa antes de usar — nunca
-    // confia num zone_id de outra Mesa vindo do cliente.
-    let zoneId: number | null = null;
-
-    if (typeof body.zone_id === 'number') {
-      const [zone] = await db
-        .select({ id: tableZones.id })
-        .from(tableZones)
-        .where(and(eq(tableZones.id, body.zone_id), eq(tableZones.table_id, table.id)));
-
-      if (zone) zoneId = zone.id;
-    }
-
-    if (zoneId === null) {
-      const [defaultZone] = await db
-        .select({ id: tableZones.id })
-        .from(tableZones)
-        .where(eq(tableZones.table_id, table.id))
-        .orderBy(tableZones.position)
-        .limit(1);
-
-      if (!defaultZone) {
-        return NextResponse.json({ success: false, message: { 'pt-br': 'Mesa sem nenhuma divisão.', 'es-mx': 'Mesa sin ninguna división.', 'en-us': 'Table has no zones.' }, data: null }, { status: 422 });
-      }
-
-      zoneId = defaultZone.id;
-    }
-
     const now = new Date();
+
+    const [firstZone] = await db
+      .select({ id: tableZones.id })
+      .from(tableZones)
+      .where(eq(tableZones.table_id, table.id))
+      .orderBy(asc(tableZones.position))
+      .limit(1);
+
+    if (!firstZone) {
+      return NextResponse.json({ success: false, message: { 'pt-br': 'A Mesa não tem nenhuma divisão.', 'es-mx': 'La Mesa no tiene ninguna división.', 'en-us': 'The Table has no zones.' }, data: null }, { status: 422 });
+    }
 
     const hasMana = typeof body.has_mana === 'boolean' ? body.has_mana : false;
     const manaMax = typeof body.mana_max === 'number' ? body.mana_max : 0;
@@ -104,7 +76,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
       table_id: table.id,
       name,
       image_url: typeof body.image_url === 'string' ? body.image_url : null,
-      zone_id: zoneId,
+      type: typeof body.type === 'string' && ['PC', 'NPC', 'Monstro'].includes(body.type) ? body.type : 'PC',
+      zone_id: firstZone.id,
       hp_current: typeof body.hp_current === 'number' ? body.hp_current : 0,
       hp_max: typeof body.hp_max === 'number' ? body.hp_max : 1,
       extra_hp: typeof body.extra_hp === 'number' ? Math.max(body.extra_hp, 0) : 0,

@@ -16,6 +16,7 @@ Qualquer tarefa relacionada à lógica da Mesa (criação de mesa, personagens, 
 
 - Qualquer arquivo `.tsx` → `tsx-patterns.md` (atributos em linha própria, texto em linha própria, linha em branco entre elementos irmãos).
 - Qualquer estilização (`style={{...}}`, cor/tamanho/posição em JSX) → `styling-tailwind.md` — usar classe Tailwind sempre que possível; `style` só é aceitável para valores genuinamente dinâmicos por frame/render.
+- Qualquer ícone → `components-icons.md` — sempre `import { Icon } from '@iconify/react'`, nunca outra lib de ícones (Phosphor, Lucide React, react-icons, etc.).
 
 ## Componentes de formulário
 

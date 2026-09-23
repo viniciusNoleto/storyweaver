@@ -1,14 +1,9 @@
 import { db } from '@/libs/db';
 import { tables, tableZones, characters } from '@/db/schema';
-import { getCurrentMaster } from '@/libs/tableAuth';
 import { publish } from '@/libs/realtime';
 import { and, asc, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
-// Remove uma divisão/zona do tabuleiro. Só o Mestre pode. Todo o trabalho
-// (reassociar personagens + deletar a zona + renumerar as restantes) roda
-// numa única transação para nunca deixar `characters.zone_id` apontando para
-// uma zona que não existe mais, nem `table_zones.position` com furos.
 export async function DELETE(_request: Request, { params }: { params: Promise<{ code: string; id: string }> }) {
   try {
     const { code, id } = await params;
@@ -19,12 +14,6 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
 
     if (!table) {
       return NextResponse.json({ success: false, message: { 'pt-br': 'Mesa não encontrada.', 'es-mx': 'Mesa no encontrada.', 'en-us': 'Table not found.' }, data: null }, { status: 404 });
-    }
-
-    const isMaster = await getCurrentMaster(tableCode, table.id);
-
-    if (!isMaster) {
-      return NextResponse.json({ success: false, message: { 'pt-br': 'Apenas o Mestre pode fazer isso.', 'es-mx': 'Solo el Máster puede hacer esto.', 'en-us': 'Only the Master can do this.' }, data: null }, { status: 401 });
     }
 
     const allZones = await db
@@ -49,9 +38,6 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
 
     const removedIndex = allZones.findIndex((z) => z.id === zoneId);
 
-    // Zona-alvo: a ANTERIOR (position imediatamente menor). Se a removida for
-    // a de position 0 (não há anterior), usa a PRÓXIMA (position imediatamente
-    // maior) — sempre existe porque allZones.length > 1 nesse ponto.
     const targetZone = removedIndex > 0 ? allZones[removedIndex - 1] : allZones[removedIndex + 1];
 
     const remainingZonesInOrder = allZones.filter((z) => z.id !== zoneId);
@@ -64,9 +50,6 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
 
       await tx.delete(tableZones).where(eq(tableZones.id, zoneId));
 
-      // Renumera as zonas restantes para 0..N-1, mesma ordem relativa —
-      // mantém a Mesa sem furos de `position`. `sequential` porque cada
-      // update depende da mesma tabela, dentro da transação.
       for (let i = 0; i < remainingZonesInOrder.length; i++) {
         const zone = remainingZonesInOrder[i];
 

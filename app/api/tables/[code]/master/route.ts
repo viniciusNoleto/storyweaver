@@ -5,11 +5,6 @@ import { setMasterSessionCookie } from '@/libs/session';
 import { eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
-// Autentica o link do Mestre: `/mesa/[code]/mestre?key=...` chama esta rota no
-// primeiro acesso. Valida `hashMasterKey(key) === master_key_hash` e, se bater,
-// seta o cookie httpOnly (`setMasterSessionCookie`) com a `master_key` em texto
-// puro — a partir daí a `key` na URL não é mais necessária (ver
-// `.claude/rules/table-concept.md` seção 2/6).
 export async function POST(request: Request, { params }: { params: Promise<{ code: string }> }) {
   try {
     const { code } = await params;

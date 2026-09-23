@@ -5,8 +5,6 @@ export type CreateTableServicePayload = {
   name?: string;
 };
 
-// Resposta única de `POST /api/tables` — `master_key` só existe aqui, o
-// servidor nunca mais devolve esse valor em nenhuma outra rota.
 export type CreateTableServiceResponse = {
   code: string;
   master_key: string;

@@ -1,0 +1,3 @@
+export const CAST_GAP_MS = 300;
+export const RECEIVE_FX_DURATION_MS = 1100;
+export const CAST_FX_DURATION_MS = CAST_GAP_MS * 2 + RECEIVE_FX_DURATION_MS;

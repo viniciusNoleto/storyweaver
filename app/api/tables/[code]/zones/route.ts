@@ -1,14 +1,10 @@
 import { db } from '@/libs/db';
 import { tables, tableZones } from '@/db/schema';
-import { getCurrentMaster } from '@/libs/tableAuth';
 import { publish } from '@/libs/realtime';
 import type { ITableZone } from '@/resources/table/models/TableZone';
 import { desc, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
-// Teto de divisões por Mesa — decisão desta etapa: zonas são sempre exibidas
-// lado a lado com largura igual (ver `TableBoard.tsx`), então um número muito
-// alto deixaria cada uma ilegível numa tela normal/telão.
 const MAX_ZONES_PER_TABLE = 6;
 
 function toTableZone(z: typeof tableZones.$inferSelect): ITableZone {
@@ -19,7 +15,6 @@ function toTableZone(z: typeof tableZones.$inferSelect): ITableZone {
   };
 }
 
-// Cria uma nova divisão/zona no tabuleiro. Só o Mestre pode.
 export async function POST(request: Request, { params }: { params: Promise<{ code: string }> }) {
   try {
     const { code } = await params;
@@ -29,12 +24,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
 
     if (!table) {
       return NextResponse.json({ success: false, message: { 'pt-br': 'Mesa não encontrada.', 'es-mx': 'Mesa no encontrada.', 'en-us': 'Table not found.' }, data: null }, { status: 404 });
-    }
-
-    const isMaster = await getCurrentMaster(tableCode, table.id);
-
-    if (!isMaster) {
-      return NextResponse.json({ success: false, message: { 'pt-br': 'Apenas o Mestre pode fazer isso.', 'es-mx': 'Solo el Máster puede hacer esto.', 'en-us': 'Only the Master can do this.' }, data: null }, { status: 401 });
     }
 
     const existingZones = await db

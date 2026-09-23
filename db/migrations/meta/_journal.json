@@ -36,6 +36,69 @@
       "when": 1787894046742,
       "tag": "0004_add_extra_hp",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1787899303377,
+      "tag": "0005_dry_mimic",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1787901442848,
+      "tag": "0006_slim_supernaut",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1787929474841,
+      "tag": "0007_pale_glorian",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1787931397784,
+      "tag": "0008_true_layla_miller",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1787932398374,
+      "tag": "0009_fuzzy_vulture",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1787932894546,
+      "tag": "0010_real_arachne",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1787933500000,
+      "tag": "0011_position_and_type",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1788100000000,
+      "tag": "0012_zones_back",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1788148304050,
+      "tag": "0013_remove_wizard_creation",
+      "breakpoints": true
     }
   ]
 }

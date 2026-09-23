@@ -1,8 +1,8 @@
 import { db } from '@/libs/db';
 import { tables, characters } from '@/db/schema';
-import { getCurrentMaster } from '@/libs/tableAuth';
 import { publish } from '@/libs/realtime';
 import type { ICharacterMaster } from '@/resources/character/models/Character';
+import type { ECharacterType } from '@/resources/character/enums/CharacterType';
 import type { EStatusEffect } from '@/resources/character/enums/StatusEffect';
 import { and, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
@@ -17,6 +17,7 @@ function toCharacterMaster(c: typeof characters.$inferSelect): ICharacterMaster 
     table_id: c.table_id,
     name: c.name,
     image_url: c.image_url,
+    type: c.type as `${ECharacterType}`,
     zone_id: c.zone_id,
     hp_current: c.hp_current,
     hp_max: c.hp_max,
@@ -31,16 +32,6 @@ function toCharacterMaster(c: typeof characters.$inferSelect): ICharacterMaster 
   };
 }
 
-// Aplica dano/cura (hp), gasto/restauração de mana, ou adição/remoção de
-// vida extra a um personagem. Só o Mestre pode. `hp_current` sempre clampado
-// entre 0 e hp_max; `mana_current` sempre clampado entre 0 e mana_max — ações
-// de mana exigem `character.has_mana === true` (422 caso contrário).
-// `extra_hp` nunca vai abaixo de 0, sem teto superior (ver comentário em
-// `db/schema/characters.ts`). `damage` abate primeiro de `extra_hp` — só o
-// que sobrar (se sobrar) desconta de `hp_current` (regra de produto pedida
-// pelo usuário). Publica um evento realtime COM payload (`character-action`)
-// para a Tela de Exibição animar a mudança, em vez de só refazer o fetch como
-// o `state-changed` sem payload.
 export async function POST(request: Request, { params }: { params: Promise<{ code: string; id: string }> }) {
   try {
     const { code, id } = await params;
@@ -53,11 +44,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
       return NextResponse.json({ success: false, message: { 'pt-br': 'Mesa não encontrada.', 'es-mx': 'Mesa no encontrada.', 'en-us': 'Table not found.' }, data: null }, { status: 404 });
     }
 
-    const isMaster = await getCurrentMaster(tableCode, table.id);
-
-    if (!isMaster) {
-      return NextResponse.json({ success: false, message: { 'pt-br': 'Apenas o Mestre pode fazer isso.', 'es-mx': 'Solo el Máster puede hacer esto.', 'en-us': 'Only the Master can do this.' }, data: null }, { status: 401 });
-    }
 
     const body = await request.json().catch(() => ({}));
     const type = body?.type;
@@ -111,8 +97,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
     } else if (type === 'extra-remove') {
       updates.extra_hp = Math.max(character.extra_hp - amount, 0);
     } else if (type === 'damage') {
-      // Dano abate primeiro de `extra_hp` — só o excedente (se houver)
-      // desconta de `hp_current`. Regra de produto pedida pelo usuário.
       const extraAbsorbed = Math.min(character.extra_hp, amount);
       const remainingDamage = amount - extraAbsorbed;
 
@@ -128,20 +112,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
       .where(eq(characters.id, characterId))
       .returning();
 
+    const sourceCharacterId = typeof body?.source_character_id === 'number' ? body.source_character_id : null;
+
     publish(`table:${tableCode}`, {
       type: 'character-action',
       data: {
         character_id: updated.id,
         action: type,
-        amount,
-        hp_current: updated.hp_current,
-        hp_max: updated.hp_max,
-        // Sempre presentes no payload do evento, independente do tipo de
-        // ação — simplifica quem consome (não precisa checar `action` antes
-        // de ler mana_current/mana_max/extra_hp). Ver `.claude/rules/table-concept.md`.
-        mana_current: updated.mana_current,
-        mana_max: updated.mana_max,
-        extra_hp: updated.extra_hp,
+        source_character_id: sourceCharacterId,
       },
     });
 

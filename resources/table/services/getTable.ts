@@ -4,11 +4,6 @@ import type { ICharacterDisplay, ICharacterMaster } from '@/resources/character/
 import type { ITable } from '../models/Table';
 import type { ITableZone } from '../models/TableZone';
 
-// Shape exato de `GET /api/tables/[code]` — única rota de snapshot. `characters`
-// já vem no formato certo por papel (`ICharacterMaster[]` para o Mestre,
-// `ICharacterDisplay[]` para a Exibição), decidido no servidor a partir de
-// `you.is_master`. `zones` já vem ordenado por `position` — mesmo formato para
-// Mestre e Exibição (não carrega nenhum número de jogo).
 export type GetTableServiceResponse = {
   table: ITable;
   you: { is_master: boolean };
@@ -16,10 +11,6 @@ export type GetTableServiceResponse = {
   characters: ICharacterMaster[] | ICharacterDisplay[];
 };
 
-// `forceDisplay` inclui `?view=display` na chamada — ver
-// `.claude/rules/table-concept.md` seção 3 ("Redação de privacidade"). A chave
-// de query inclui o modo para nunca reaproveitar cache entre a Tela do Mestre
-// e a Tela de Exibição num mesmo navegador.
 export const GET_TABLE_KEY = (code: string, forceDisplay = false) => [
   'get-table',
   code,
