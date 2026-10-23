@@ -4,6 +4,7 @@ MAKEFLAGS += --no-print-directory
 
 COMPOSE := docker compose -f docker-compose.${APP_ENV}.yml
 APP_NAME := storyweaver-front
+SERVER_NAME := storyweaver-server
 
 f :=
 art:
@@ -23,10 +24,20 @@ build-cache:
 	@$(COMPOSE) build
 
 install-deps:
-	@$(COMPOSE) run --rm $(APP_NAME) npm install
+	@$(COMPOSE) run --rm --no-deps $(APP_NAME) npm install
+
+# Build de produção (`next build`) — usado fora do ambiente local, onde o app roda `next start`.
+app-build:
+	@$(COMPOSE) run --rm --no-deps $(APP_NAME) npm run build
 
 db-migrate:
 	@$(COMPOSE) exec $(APP_NAME) npm run db:migrate
+
+logs:
+	@docker logs -f $(APP_NAME)
+
+logs-server:
+	@docker logs -f $(SERVER_NAME)
 
 watch:
 	@$(COMPOSE) up
@@ -53,14 +64,35 @@ c :=
 exec:
 	@$(COMPOSE) exec $(APP_NAME) $(c)
 
-in-front:
-	@$(COMPOSE) exec -it social-bridge-front /bin/sh
-
-logs-front:
-	@docker logs -f $(APP_NAME)
+shell:
+	@$(COMPOSE) exec -it $(APP_NAME) /bin/sh
 
 lint:
 	@make exec c="npm run lint"
+
+# Atualiza produção/homologação depois de um `git pull`: o app fica parado durante o build
+# (o nginx mostra a página de manutenção), as migrations rodam e o app volta.
+update:
+	@make step s=1 t=4 m="Stopping the app..."
+	@$(COMPOSE) stop $(APP_NAME)
+	@make step s=2 t=4 m="Installing dependencies (npm install)..."
+	@make install-deps
+	@make step s=3 t=4 m="Building the app (next build)..."
+	@make app-build
+	@make step s=4 t=4 m="Running database migrations and starting the app..."
+	@$(COMPOSE) run --rm $(APP_NAME) npm run db:migrate
+	@make clear-up
+	@echo "░▒▓█ \033[38;2;22;198;12mStoryweaver\033[0m updated!"
+
+# HTTPS em produção: `make certbot d=seu.dominio.com e=voce@email.com`
+d :=
+e :=
+certbot:
+	@$(COMPOSE) exec $(SERVER_NAME) certbot --nginx -d $(d) -m $(e) --agree-tos --no-eff-email --redirect --non-interactive
+
+certbot-renew:
+	@$(COMPOSE) exec $(SERVER_NAME) certbot renew --quiet
+	@$(COMPOSE) exec $(SERVER_NAME) nginx -s reload
 
 s :=
 t :=
@@ -72,7 +104,7 @@ step:
 
 last-step:
 	@echo
-	@echo "░▒▓█ \033[38;2;22;198;12mSocial Bridge\033[0m working!!!"
+	@echo "░▒▓█ \033[38;2;22;198;12mStoryweaver\033[0m working!!!"
 	@echo
 	@make echo-buda
 	@echo "\033[38;2;170;0;255m🞮\033[0m Vinícius Nolêto de Araújo"
@@ -80,6 +112,8 @@ last-step:
 	@echo "\033[38;2;170;0;255m🞉\033[0m LinkedIn: \033[38;2;88;166;255mhttps://www.linkedin.com/in/vin%C3%ADcius-nol%C3%AAto-de-ara%C3%BAjo\033[0m"
 	@echo
 
+# Local: `next dev` com o código montado. Produção/homologação: também roda o `next build`.
+ifeq ($(APP_ENV),local)
 install:
 	@make echo-system
 	@make step s=1 t=5 m="Building the Docker image..."
@@ -92,3 +126,19 @@ install:
 	@make db-migrate
 	@make step s=5 t=5 m="Finishing installation..."
 	@make last-step
+else
+install:
+	@make echo-system
+	@make step s=1 t=6 m="Building the Docker images..."
+	@make build
+	@make step s=2 t=6 m="Installing dependencies (npm install)..."
+	@make install-deps
+	@make step s=3 t=6 m="Building the app (next build)..."
+	@make app-build
+	@make step s=4 t=6 m="Starting the containers..."
+	@make clear-up
+	@make step s=5 t=6 m="Running database migrations..."
+	@make db-migrate
+	@make step s=6 t=6 m="Finishing installation..."
+	@make last-step
+endif

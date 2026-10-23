@@ -1,0 +1,11 @@
+# As imagens não copiam o código (ele é montado como volume nos compose), então o
+# contexto de build não precisa de nada disto.
+node_modules
+.next
+.next-e2e
+.git
+coverage
+test-results
+playwright-report
+public/uploads
+.env

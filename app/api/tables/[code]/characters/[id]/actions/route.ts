@@ -63,18 +63,56 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
       }, { status: 422 });
     }
 
-    const [character] = await db
-      .select()
-      .from(characters)
-      .where(and(eq(characters.id, characterId), eq(characters.table_id, table.id)));
+    const isManaAction = type === 'mana-spend' || type === 'mana-restore';
 
-    if (!character) {
+    // Ler e gravar na mesma transação, com a linha bloqueada (SELECT ... FOR UPDATE): ações
+    // simultâneas no mesmo personagem esperam a anterior terminar e partem do valor já
+    // gravado, em vez de as duas lerem o mesmo valor e uma escrita apagar a outra.
+    const result = await db.transaction(async (tx) => {
+      const [character] = await tx
+        .select()
+        .from(characters)
+        .where(and(eq(characters.id, characterId), eq(characters.table_id, table.id)))
+        .for('update');
+
+      if (!character) return { error: 'not-found' } as const;
+
+      if (isManaAction && !character.has_mana) return { error: 'no-mana' } as const;
+
+      const updates: Partial<typeof characters.$inferInsert> = { updated_at: new Date() };
+
+      if (isManaAction) {
+        const delta = type === 'mana-spend' ? -amount : amount;
+
+        updates.mana_current = clamp(character.mana_current + delta, 0, character.mana_max);
+      } else if (type === 'extra-add') {
+        updates.extra_hp = character.extra_hp + amount;
+      } else if (type === 'extra-remove') {
+        updates.extra_hp = Math.max(character.extra_hp - amount, 0);
+      } else if (type === 'damage') {
+        const extraAbsorbed = Math.min(character.extra_hp, amount);
+        const remainingDamage = amount - extraAbsorbed;
+
+        updates.extra_hp = character.extra_hp - extraAbsorbed;
+        updates.hp_current = clamp(character.hp_current - remainingDamage, 0, character.hp_max);
+      } else {
+        updates.hp_current = clamp(character.hp_current + amount, 0, character.hp_max);
+      }
+
+      const [updated] = await tx
+        .update(characters)
+        .set(updates)
+        .where(eq(characters.id, characterId))
+        .returning();
+
+      return { updated } as const;
+    });
+
+    if (result.error === 'not-found') {
       return NextResponse.json({ success: false, message: { 'pt-br': 'Personagem não encontrado.', 'es-mx': 'Personaje no encontrado.', 'en-us': 'Character not found.' }, data: null }, { status: 404 });
     }
 
-    const isManaAction = type === 'mana-spend' || type === 'mana-restore';
-
-    if (isManaAction && !character.has_mana) {
+    if (result.error === 'no-mana') {
       return NextResponse.json({
         success: false,
         message: {
@@ -86,31 +124,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
       }, { status: 422 });
     }
 
-    const updates: Partial<typeof characters.$inferInsert> = { updated_at: new Date() };
-
-    if (isManaAction) {
-      const delta = type === 'mana-spend' ? -amount : amount;
-
-      updates.mana_current = clamp(character.mana_current + delta, 0, character.mana_max);
-    } else if (type === 'extra-add') {
-      updates.extra_hp = character.extra_hp + amount;
-    } else if (type === 'extra-remove') {
-      updates.extra_hp = Math.max(character.extra_hp - amount, 0);
-    } else if (type === 'damage') {
-      const extraAbsorbed = Math.min(character.extra_hp, amount);
-      const remainingDamage = amount - extraAbsorbed;
-
-      updates.extra_hp = character.extra_hp - extraAbsorbed;
-      updates.hp_current = clamp(character.hp_current - remainingDamage, 0, character.hp_max);
-    } else {
-      updates.hp_current = clamp(character.hp_current + amount, 0, character.hp_max);
-    }
-
-    const [updated] = await db
-      .update(characters)
-      .set(updates)
-      .where(eq(characters.id, characterId))
-      .returning();
+    const { updated } = result;
 
     const sourceCharacterId = typeof body?.source_character_id === 'number' ? body.source_character_id : null;
 

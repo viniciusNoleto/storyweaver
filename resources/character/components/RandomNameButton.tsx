@@ -27,9 +27,13 @@ export function RandomNameButton({ onPick }: { onPick: (name: string) => void })
   }
 
   return (
+    // preventDefault no mousedown impede que o botão tire o foco do campo de nome: sem o
+    // blur, a validação não mostra o erro de "campo vazio", que empurrava o botão para baixo
+    // antes do mouseup e fazia o primeiro clique se perder.
     <div
       ref={wrapperRef}
       className="relative shrink-0"
+      onMouseDown={(event) => event.preventDefault()}
     >
       <IconButton
         icon={<Icon icon="mingcute:shuffle-line" />}

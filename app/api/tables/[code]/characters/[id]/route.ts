@@ -60,67 +60,82 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ co
 
     if (!table) return tableNotFound();
 
-    const [existing] = await db
-      .select()
-      .from(characters)
-      .where(and(eq(characters.id, characterId), eq(characters.table_id, table.id)));
-
-    if (!existing) return characterNotFound();
-
     const body = await request.json().catch(() => ({}));
 
-    const updates: Partial<typeof characters.$inferInsert> = { updated_at: new Date() };
+    // Ler e gravar na mesma transação, com a linha bloqueada (SELECT ... FOR UPDATE): a vida
+    // e a mana atuais são limitadas pelo máximo lido aqui, então uma edição ou ação
+    // simultânea precisa esperar — senão uma limita contra um máximo que a outra acabou de
+    // mudar, ou regrava a vida atual por cima de um dano recém-aplicado.
+    const result = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(characters)
+        .where(and(eq(characters.id, characterId), eq(characters.table_id, table.id)))
+        .for('update');
 
-    if (typeof body.name === 'string' && body.name.trim()) updates.name = body.name.trim();
-    if ('image_url' in body) updates.image_url = typeof body.image_url === 'string' ? body.image_url : null;
+      if (!existing) return { error: 'not-found' } as const;
 
-    if (typeof body.type === 'string' && ['PC', 'NPC', 'Monstro'].includes(body.type)) updates.type = body.type;
+      const updates: Partial<typeof characters.$inferInsert> = { updated_at: new Date() };
 
-    if (typeof body.zone_id === 'number') {
-      const [targetZone] = await db
-        .select({ id: tableZones.id })
-        .from(tableZones)
-        .where(and(eq(tableZones.id, body.zone_id), eq(tableZones.table_id, table.id)));
+      if (typeof body.name === 'string' && body.name.trim()) updates.name = body.name.trim();
+      if ('image_url' in body) updates.image_url = typeof body.image_url === 'string' ? body.image_url : null;
 
-      if (!targetZone) {
-        return NextResponse.json({ success: false, message: { 'pt-br': 'Divisão inválida.', 'es-mx': 'División inválida.', 'en-us': 'Invalid zone.' }, data: null }, { status: 422 });
+      if (typeof body.type === 'string' && ['PC', 'NPC', 'Monstro'].includes(body.type)) updates.type = body.type;
+
+      if (typeof body.zone_id === 'number') {
+        const [targetZone] = await tx
+          .select({ id: tableZones.id })
+          .from(tableZones)
+          .where(and(eq(tableZones.id, body.zone_id), eq(tableZones.table_id, table.id)));
+
+        if (!targetZone) return { error: 'invalid-zone' } as const;
+
+        updates.zone_id = targetZone.id;
       }
 
-      updates.zone_id = targetZone.id;
-    }
+      if (typeof body.hp_max === 'number' || typeof body.hp_current === 'number') {
+        const resultingHpMax = typeof body.hp_max === 'number' ? body.hp_max : existing.hp_max;
+        const rawHpCurrent = typeof body.hp_current === 'number' ? body.hp_current : existing.hp_current;
 
-    if (typeof body.hp_max === 'number' || typeof body.hp_current === 'number') {
-      const resultingHpMax = typeof body.hp_max === 'number' ? body.hp_max : existing.hp_max;
-      const rawHpCurrent = typeof body.hp_current === 'number' ? body.hp_current : existing.hp_current;
+        if (typeof body.hp_max === 'number') updates.hp_max = resultingHpMax;
 
-      if (typeof body.hp_max === 'number') updates.hp_max = resultingHpMax;
-
-      updates.hp_current = Math.min(Math.max(rawHpCurrent, 0), Math.max(resultingHpMax, 0));
-    }
-
-    if (typeof body.extra_hp === 'number') updates.extra_hp = Math.max(body.extra_hp, 0);
-    if (Array.isArray(body.status_effects)) updates.status_effects = sanitizeStatusEffects(body.status_effects);
-    if (typeof body.visible === 'boolean') updates.visible = body.visible;
-    if (typeof body.has_mana === 'boolean') updates.has_mana = body.has_mana;
-
-    if (typeof body.mana_max === 'number' || typeof body.mana_current === 'number') {
-      const resultingManaMax = typeof body.mana_max === 'number' ? body.mana_max : existing.mana_max;
-      const rawManaCurrent = typeof body.mana_current === 'number' ? body.mana_current : existing.mana_current;
-
-      if (typeof body.mana_max === 'number') updates.mana_max = resultingManaMax;
-
-      updates.mana_current = Math.min(Math.max(rawManaCurrent, 0), Math.max(resultingManaMax, 0));
-
-      if (typeof body.mana_max === 'number' && resultingManaMax > 0 && body.has_mana !== false) {
-        updates.has_mana = true;
+        updates.hp_current = Math.min(Math.max(rawHpCurrent, 0), Math.max(resultingHpMax, 0));
       }
+
+      if (typeof body.extra_hp === 'number') updates.extra_hp = Math.max(body.extra_hp, 0);
+      if (Array.isArray(body.status_effects)) updates.status_effects = sanitizeStatusEffects(body.status_effects);
+      if (typeof body.visible === 'boolean') updates.visible = body.visible;
+      if (typeof body.has_mana === 'boolean') updates.has_mana = body.has_mana;
+
+      if (typeof body.mana_max === 'number' || typeof body.mana_current === 'number') {
+        const resultingManaMax = typeof body.mana_max === 'number' ? body.mana_max : existing.mana_max;
+        const rawManaCurrent = typeof body.mana_current === 'number' ? body.mana_current : existing.mana_current;
+
+        if (typeof body.mana_max === 'number') updates.mana_max = resultingManaMax;
+
+        updates.mana_current = Math.min(Math.max(rawManaCurrent, 0), Math.max(resultingManaMax, 0));
+
+        if (typeof body.mana_max === 'number' && resultingManaMax > 0 && body.has_mana !== false) {
+          updates.has_mana = true;
+        }
+      }
+
+      const [updated] = await tx
+        .update(characters)
+        .set(updates)
+        .where(eq(characters.id, characterId))
+        .returning();
+
+      return { updated } as const;
+    });
+
+    if (result.error === 'not-found') return characterNotFound();
+
+    if (result.error === 'invalid-zone') {
+      return NextResponse.json({ success: false, message: { 'pt-br': 'Divisão inválida.', 'es-mx': 'División inválida.', 'en-us': 'Invalid zone.' }, data: null }, { status: 422 });
     }
 
-    const [character] = await db
-      .update(characters)
-      .set(updates)
-      .where(eq(characters.id, characterId))
-      .returning();
+    const character = result.updated;
 
     const sourceCharacterId = typeof body.source_character_id === 'number' ? body.source_character_id : null;
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DependencyList } from "react";
+import { useCallback, useEffect, useRef, useState, type DependencyList } from "react";
 import { useDebouncedCallback } from '@mantine/hooks';
 
 export function useDebouncedEffect(
@@ -38,4 +38,18 @@ export function useStoppableEffect(
   }, deps);
 
   return stop;
+}
+
+// Fila serial: cada tarefa só começa depois que a anterior terminar (com sucesso ou erro).
+// Útil quando a próxima requisição depende do resultado da anterior.
+export function useSerialQueue() {
+  const tailRef = useRef<Promise<unknown>>(Promise.resolve());
+
+  return useCallback(<T>(task: () => Promise<T>): Promise<T> => {
+    const run = tailRef.current.then(task, task);
+
+    tailRef.current = run.catch(() => {});
+
+    return run;
+  }, []);
 }

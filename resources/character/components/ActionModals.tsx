@@ -11,6 +11,8 @@ import { cn } from '@/libs/cn';
 import { applyCharacterActionService } from '../services/applyCharacterAction';
 import { updateCharacterService } from '../services/updateCharacter';
 import { GET_TABLE_KEY } from '@/resources/table/services/getTable';
+import { getCachedMasterCharacter, setCachedMasterCharacter } from '@/resources/table/hooks/tableSnapshotCache';
+import { useSerialQueue } from '@/utils/hooks';
 import { EStatusEffect } from '../enums/StatusEffect';
 import { STATUS_EFFECT_VISUAL } from '../models/StatusEffectVisual';
 import type { ICharacterMaster } from '../models/Character';
@@ -90,11 +92,30 @@ export function ActionModals({ code, character, open, onClose, onApplied, source
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, character?.id]);
 
+  const conditionQueue = useSerialQueue();
+
+  // Cliques rápidos viram requisições em fila; cada uma calcula a lista a partir do
+  // resultado da anterior (via cache), não das props que ainda não foram atualizadas.
   const conditionMutation = useMutation({
-    mutationFn: (status_effects: EStatusEffect[]) => {
+    mutationFn: (change: { toggle: EStatusEffect } | { set: EStatusEffect[] }) => {
       if (!character) return Promise.reject(new Error('sem personagem'));
 
-      return updateCharacterService({ code, characterId: character.id, body: { status_effects, source_character_id: sourceCharacterId ?? null } });
+      const characterId = character.id;
+      const fallbackEffects = character.status_effects;
+      const source = sourceCharacterId ?? null;
+
+      return conditionQueue(async () => {
+        const current = getCachedMasterCharacter(queryClient, code, characterId)?.status_effects ?? fallbackEffects;
+        const status_effects = 'set' in change
+          ? change.set
+          : current.includes(change.toggle) ? current.filter((e) => e !== change.toggle) : [...current, change.toggle];
+
+        const res = await updateCharacterService({ code, characterId, body: { status_effects, source_character_id: source } });
+
+        setCachedMasterCharacter(queryClient, code, res.data);
+
+        return res;
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: GET_TABLE_KEY(code) });
@@ -117,10 +138,7 @@ export function ActionModals({ code, character, open, onClose, onApplied, source
       return;
     }
 
-    const has = character.status_effects.includes(effect);
-    const next = has ? character.status_effects.filter((e) => e !== effect) : [...character.status_effects, effect];
-
-    conditionMutation.mutate(next);
+    conditionMutation.mutate({ toggle: effect });
   }
 
   return (
@@ -368,7 +386,7 @@ export function ActionModals({ code, character, open, onClose, onApplied, source
         {isTargetedEstado ? (
           <FormButton
             variant="primary"
-            onClick={() => conditionMutation.mutate(pendingEffects)}
+            onClick={() => conditionMutation.mutate({ set: pendingEffects })}
             disabled={conditionMutation.isPending}
           >
             Confirmar

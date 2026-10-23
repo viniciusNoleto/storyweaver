@@ -23,6 +23,8 @@ import { applyCharacterActionService } from '@/resources/character/services/appl
 import { createZoneService } from '@/resources/table/services/createZone';
 import { deleteZoneService } from '@/resources/table/services/deleteZone';
 import { GET_TABLE_KEY } from '@/resources/table/services/getTable';
+import { getCachedMasterCharacter, setCachedMasterCharacter } from '@/resources/table/hooks/tableSnapshotCache';
+import { useSerialQueue } from '@/utils/hooks';
 import { ECharacterKind } from '@/resources/character/enums/CharacterKind';
 import type { ICharacterMaster } from '@/resources/character/models/Character';
 import { FormButton } from '@/components/form/Button';
@@ -165,12 +167,23 @@ export default function TableMasterPage({ params }: { params: Promise<{ code: st
     },
   });
 
-  const manaMutation = useMutation({
-    mutationFn: ({ id, value, currentMana }: { id: number; value: number; currentMana: number }) => {
-      const delta = value - currentMana;
+  const manaQueue = useSerialQueue();
 
-      return applyCharacterActionService({ code, characterId: id, body: { type: delta > 0 ? 'mana-restore' : 'mana-spend', amount: Math.abs(delta) } });
-    },
+  // O clique no cristal define um valor absoluto, mas a API recebe um delta. As requisições
+  // vão em fila e cada delta é calculado a partir do resultado da anterior (via cache),
+  // não do valor renderizado — que fica desatualizado até o refetch.
+  const manaMutation = useMutation({
+    mutationFn: ({ id, value, currentMana }: { id: number; value: number; currentMana: number }) => manaQueue(async () => {
+      const delta = value - (getCachedMasterCharacter(queryClient, code, id)?.mana_current ?? currentMana);
+
+      if (delta === 0) return null;
+
+      const res = await applyCharacterActionService({ code, characterId: id, body: { type: delta > 0 ? 'mana-restore' : 'mana-spend', amount: Math.abs(delta) } });
+
+      setCachedMasterCharacter(queryClient, code, res.data);
+
+      return res;
+    }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: GET_TABLE_KEY(code) }),
     onError: (err: any) => handleMutationError(err, 'Não foi possível atualizar a mana.'),
   });

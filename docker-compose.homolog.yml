@@ -4,17 +4,38 @@ services:
     user: node
     restart: unless-stopped
     tty: true
+    # O código fica montado no container: `make install`/`make update` rodam `npm install` e
+    # `next build` aqui dentro, e o `next start` serve o build. Retratos enviados
+    # (public/uploads) ficam no disco do servidor e sobrevivem a rebuilds.
+    volumes:
+      - ./:/app/
     build:
       dockerfile: ./configs/docker/node/Dockerfile.deploy
-    ports:
-      - ${APP_PORT:-80}:3000
-    volumes:
-      - storyweaver-uploads:/app/public/uploads
     networks:
       - storyweaver-network
     depends_on:
       storyweaver-postgres:
         condition: service_healthy
+
+  storyweaver-server:
+    container_name: storyweaver-server
+    restart: unless-stopped
+    tty: true
+    build:
+      dockerfile: ./configs/docker/nginx/Dockerfile.deploy
+    # Homologação: só HTTP, na porta escolhida no .env.
+    ports:
+      - ${APP_PORT:-80}:80
+    volumes:
+      - ./configs/docker/nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./configs/docker/nginx/conf/:/etc/nginx/conf.d/
+      - ./configs/docker/nginx/nginx-502-page.html:/usr/share/nginx/errors/nginx-502-page.html
+      - ./public/uploads/:/usr/share/nginx/uploads/:ro
+      - /etc/letsencrypt/:/etc/letsencrypt/
+    networks:
+      - storyweaver-network
+    depends_on:
+      - storyweaver-front
 
   storyweaver-postgres:
     container_name: storyweaver-postgres
@@ -24,12 +45,13 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PGPORT: ${POSTGRES_PORT}
     volumes:
       - storyweaver-postgres-data:/var/lib/postgresql/data
     networks:
       - storyweaver-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-storyweaver}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -42,5 +64,3 @@ networks:
 volumes:
   storyweaver-postgres-data:
     name: storyweaver-postgres-data
-  storyweaver-uploads:
-    name: storyweaver-uploads
