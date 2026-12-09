@@ -349,7 +349,11 @@ configs/docker/                 # Dockerfiles do app e do nginx (+ route.conf, p
 
 ## Licença
 
-Distribuído sob a licença **MIT** — você pode usar, copiar, modificar e distribuir este projeto como quiser, inclusive comercialmente, **desde que mantenha o crédito ao autor**. Veja [LICENSE](LICENSE).
+Distribuído sob a licença **MIT** — você pode usar, copiar, modificar e distribuir este projeto como quiser, inclusive comercialmente, desde que o aviso de copyright e a licença acompanhem as cópias do código. Veja [LICENSE](LICENSE).
+
+### Um pedido pessoal
+
+Não é exigência da licença, mas, se este projeto te ajudou ou serviu de base para o seu, eu ficaria grato se você desse o crédito com um link para o meu [LinkedIn](https://www.linkedin.com/in/vin%C3%ADcius-nol%C3%AAto-de-ara%C3%BAjo/). É um gesto pequeno que significa muito para mim. Obrigado!
 
 ## Autor
 

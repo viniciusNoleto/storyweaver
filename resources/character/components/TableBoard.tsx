@@ -136,7 +136,7 @@ export function TableBoard<TChar extends ITableBoardCharacter>({
   const draggingCharacter = dragId !== null ? characters.find((c) => c.id === dragId) : undefined;
 
   return (
-    <div className={cn('max-w-350 min-h-[calc(100vh-68px)] mx-auto px-7 pt-6 pb-15 relative flex gap-3.5 items-stretch', className)}>
+    <div className={cn('max-w-350 min-h-[calc(100dvh-68px)] mx-auto px-7 pt-6 pb-15 relative flex gap-3.5 items-stretch', className)}>
       {zones.map((zone, index) => {
         const zoneCharacters = characters.filter((c) => c.zone_id === zone.id);
         const isEmpty = zoneCharacters.length === 0;

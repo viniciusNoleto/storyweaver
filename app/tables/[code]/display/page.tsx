@@ -72,7 +72,7 @@ export default function TableDisplayPage({ params }: { params: Promise<{ code: s
 
   if (isError) {
     return (
-      <div className="min-h-screen px-[5vw] py-10 relative flex flex-col">
+      <div className="min-h-dvh px-[5vw] py-10 relative flex flex-col">
         <p className="text-center text-vg-text-dim font-medium text-base mt-20 italic">
           Não foi possível carregar esta mesa. Verifique o código e tente novamente.
         </p>
@@ -86,7 +86,7 @@ export default function TableDisplayPage({ params }: { params: Promise<{ code: s
   const zones = data.zones;
 
   return (
-    <div className="min-h-screen px-[5vw] py-10 relative flex flex-col">
+    <div className="min-h-dvh px-[5vw] py-10 relative flex flex-col">
       <div className="fixed inset-0 pointer-events-none bg-[radial-gradient(1400px_800px_at_50%_-10%,rgba(201,162,39,.08),transparent_60%)]" />
 
       <div className="flex items-center gap-4 shrink-0">

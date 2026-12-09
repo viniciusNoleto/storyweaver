@@ -3,7 +3,7 @@ import Image from 'next/image';
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen flex items-center justify-center text-center p-10">
+    <div className="min-h-dvh flex items-center justify-center text-center p-10">
       <div className="fixed inset-0 pointer-events-none bg-[radial-gradient(1000px_600px_at_50%_30%,rgba(201,162,39,.12),transparent_65%)]" />
 
       <div className="animate-fade-up max-w-140 flex flex-col items-center gap-4.5 relative z-1">

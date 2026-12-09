@@ -208,7 +208,7 @@ export default function TableMasterPage({ params }: { params: Promise<{ code: st
 
   if (isError) {
     return (
-      <div className="relative min-h-screen before:content-[''] before:fixed before:inset-0 before:-z-10 before:[background:linear-gradient(rgba(10,7,4,.78),rgba(10,7,4,.85)),url('/assets/table-bg.png')] before:bg-cover before:bg-center before:blur-[6px] before:scale-105">
+      <div className="relative min-h-dvh before:content-[''] before:fixed before:inset-0 before:-z-10 before:[background:linear-gradient(rgba(10,7,4,.78),rgba(10,7,4,.85)),url('/assets/table-bg.png')] before:bg-cover before:bg-center before:blur-[6px] before:scale-105">
         <p
           className="p-10 text-center"
         >
@@ -227,7 +227,7 @@ export default function TableMasterPage({ params }: { params: Promise<{ code: st
   const deletingZone = deletingZoneId !== null ? zones.find((zone) => zone.id === deletingZoneId) ?? null : null;
 
   return (
-    <div className="relative min-h-screen before:content-[''] before:fixed before:inset-0 before:-z-10 before:[background:linear-gradient(rgba(10,7,4,.78),rgba(10,7,4,.85)),url('/assets/table-bg.png')] before:bg-cover before:bg-center before:blur-[6px] before:scale-105">
+    <div className="relative min-h-dvh before:content-[''] before:fixed before:inset-0 before:-z-10 before:[background:linear-gradient(rgba(10,7,4,.78),rgba(10,7,4,.85)),url('/assets/table-bg.png')] before:bg-cover before:bg-center before:blur-[6px] before:scale-105">
       <header className="flex items-center justify-between gap-4 px-7 py-4 border-b border-vg-border bg-linear-to-b from-black/30 to-transparent sticky top-0 z-5 backdrop-blur-[6px]">
         <Link
           href="/tables"

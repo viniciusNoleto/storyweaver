@@ -23,7 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="pt-BR"
       className={`${fontDisplay.variable} ${fontBody.variable} scroll-smooth`}
     >
-      <body className="m-0! min-h-screen font-body! text-vg-text! bg-[radial-gradient(900px_500px_at_10%_-10%,rgba(122,36,48,.16),transparent_60%),radial-gradient(1100px_700px_at_90%_0%,rgba(201,162,39,.09),transparent_60%),linear-gradient(rgba(10,7,4,.88),rgba(10,7,4,.93)),url('/assets/mountain-bg.png')]! bg-cover! bg-top! bg-fixed!">
+      <body className="m-0! min-h-dvh font-body! text-vg-text! bg-[radial-gradient(900px_500px_at_10%_-10%,rgba(122,36,48,.16),transparent_60%),radial-gradient(1100px_700px_at_90%_0%,rgba(201,162,39,.09),transparent_60%),linear-gradient(rgba(10,7,4,.88),rgba(10,7,4,.93)),url('/assets/mountain-bg.png')]! bg-cover! bg-top! bg-fixed!">
         <Providers>
           {children}
         </Providers>

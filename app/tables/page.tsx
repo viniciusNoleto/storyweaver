@@ -55,7 +55,7 @@ export default function TablesPage() {
   const tableToDelete = tables.find((table) => table.code === confirmDeleteCode) ?? null;
 
   return (
-    <div className="relative min-h-screen before:content-[''] before:fixed before:inset-0 before:-z-10 before:[background:linear-gradient(rgba(10,7,4,.78),rgba(10,7,4,.85)),url('/assets/table-bg.png')] before:bg-cover before:bg-center before:blur-[6px] before:scale-105">
+    <div className="relative min-h-dvh before:content-[''] before:fixed before:inset-0 before:-z-10 before:[background:linear-gradient(rgba(10,7,4,.78),rgba(10,7,4,.85)),url('/assets/table-bg.png')] before:bg-cover before:bg-center before:blur-[6px] before:scale-105">
       <header className="flex items-center justify-between gap-4 px-7 py-4 border-b border-vg-border bg-linear-to-b from-black/30 to-transparent sticky top-0 z-5 backdrop-blur-[6px]">
         <Link
           href="/"
@@ -85,7 +85,7 @@ export default function TablesPage() {
         </FormButton>
       </header>
 
-      <main className="max-w-350 min-h-[calc(100vh-68px)] mx-auto px-7 pt-6 pb-15 relative grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] content-start gap-4.5">
+      <main className="max-w-350 min-h-[calc(100dvh-68px)] mx-auto px-7 pt-6 pb-15 relative grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] content-start gap-4.5">
         {createMutation.isError ? (
           <ErrorBanner
             message={(createMutation.error as any)?.data?.message?.['pt-br'] ?? 'Não foi possível criar a mesa. Tente novamente.'}
